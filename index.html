@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salesforce DevOps Maturity Scorecard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f6ece1; --bg2:#fffaf5; --card:#ffffff; --card2:#fff3e8; --line:#ead8c7;
+    --text:#2b1d16; --muted:#86695a; --accent:#e8672a; --accent2:#b9500f;
+    --novice:#5f9433; --intermediate:#c98207; --advanced:#d04866;
+    --bad:#d63f37; --warn:#d99412; --ok:#93a12b; --good:#4b9657;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#fbf5ee;color:var(--text);font-family:'Plus Jakarta Sans',system-ui,sans-serif;min-height:100%}
+  body{background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(255,170,110,.22), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(240,140,160,.14), transparent 60%),
+      #fbf5ee;
+    min-height:100vh;}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+  header.brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+  .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--advanced));display:grid;place-items:center;box-shadow:0 8px 24px rgba(255,138,76,.35)}
+  .brand h1{font-size:15px;font-weight:700;letter-spacing:.2px}
+  .brand p{font-size:12px;color:var(--muted)}
+  .card{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-radius:var(--radius);padding:26px;box-shadow:0 18px 44px rgba(130,80,45,.12)}
+  .screen{display:none;animation:fade .35s ease}
+  .screen.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .eyebrow{font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent2)}
+  h2{font-size:28px;line-height:1.2;font-weight:800;margin:10px 0 12px}
+  .lead{color:var(--muted);line-height:1.6;font-size:15px}
+  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0}
+  .tier{border:1px solid var(--line);border-radius:14px;padding:14px;background:rgba(130,80,45,.03);transition:.25s}
+  .tier .dot{width:10px;height:10px;border-radius:50%;margin-bottom:10px}
+  .tier b{display:block;font-size:14px}
+  .tier span{font-size:12px;color:var(--muted)}
+  .tier.on{transform:translateY(-3px);background:rgba(130,80,45,.06)}
+  label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 8px}
+  input[type=text],input[type=email],input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:14px 16px;font-size:16px;font-family:inherit;outline:none;transition:border .2s}
+  input:focus{border-color:var(--accent)}
+  input.bad{border-color:var(--bad)}
+  .fieldErr{font-size:12px;color:var(--bad);margin-top:6px;min-height:0}
+  .sendNote{margin-top:16px;font-size:13px;color:var(--muted);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .sendNote.ok{color:var(--good)}
+  .sendNote a{color:var(--accent2);font-weight:600}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px;min-height:18px}
+  .btns{display:flex;gap:10px;margin-top:24px;flex-wrap:wrap}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:12px;padding:14px 22px;font-size:15px;font-weight:700;transition:.2s}
+  .primary{background:linear-gradient(135deg,var(--accent),#e2553a);color:#fff;box-shadow:0 8px 22px rgba(255,138,76,.3);flex:1}
+  .primary:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+  .primary:not(:disabled):hover{transform:translateY(-1px)}
+  .ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+  .ghost:hover{color:var(--text);border-color:var(--muted)}
+  .levelBadge{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+  .progress{height:6px;background:var(--bg);border-radius:6px;overflow:hidden;margin:18px 0 22px}
+  .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:6px;transition:width .4s ease}
+  .qmeta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);gap:8px}
+  .cat{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+  .q{font-size:20px;font-weight:700;line-height:1.35;margin-bottom:18px}
+  .opts{display:grid;gap:10px}
+  .opt{display:flex;gap:14px;align-items:flex-start;text-align:left;background:rgba(130,80,45,.025);border:1px solid var(--line);color:var(--text);padding:15px 16px;border-radius:14px;font-weight:500;font-size:15px;line-height:1.4}
+  .opt:hover{border-color:var(--accent);background:rgba(255,138,76,.07)}
+  .opt .k{flex:none;width:26px;height:26px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--muted)}
+  .opt.sel{border-color:var(--accent);background:rgba(255,138,76,.14)}
+  .opt.sel .k{background:var(--accent);border-color:var(--accent);color:#fff}
+  /* results */
+  .resTop{display:grid;grid-template-columns:220px 1fr;gap:26px;align-items:center}
+  .gauge{position:relative;width:220px;height:220px}
+  .gauge svg{transform:rotate(-90deg)}
+  .gauge .num{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .gauge .num b{font-family:'JetBrains Mono',monospace;font-size:54px;font-weight:700;line-height:1}
+  .gauge .num span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+  .band{font-size:26px;font-weight:800;margin:6px 0}
+  .bandScale{display:flex;gap:4px;margin:14px 0 6px}
+  .bandScale div{flex:1;height:8px;border-radius:4px;opacity:.25}
+  .bandScale div.on{opacity:1;box-shadow:0 0 12px currentColor}
+  .bandLabels{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  .section{margin-top:26px}
+  .section h3{font-size:14px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-bottom:14px}
+  .bar{margin-bottom:14px}
+  .bar .row{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px;font-weight:600}
+  .bar .row span:last-child{font-family:'JetBrains Mono',monospace}
+  .bar .track{height:10px;background:var(--bg);border-radius:6px;overflow:hidden}
+  .bar .fill{height:100%;width:0;border-radius:6px;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .stat{background:rgba(130,80,45,.035);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .stat b{display:block;font-family:'JetBrains Mono',monospace;font-size:20px}
+  .stat span{font-size:12px;color:var(--muted)}
+  .recs{display:grid;gap:10px}
+  .rec{display:flex;gap:14px;background:rgba(130,80,45,.035);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:14px}
+  .rec.perfect{border-left-color:var(--good);background:rgba(75,150,87,.07)}
+  .rec.hi{border-left-color:var(--bad);background:rgba(229,83,75,.06)}
+  .rec .num{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:15px;color:#fff;background:var(--warn)}
+  .rec.hi .num{background:var(--bad);color:#fff;box-shadow:0 0 14px rgba(229,83,75,.45)}
+  .rec .meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+  .rec small{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+  .prio{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;padding:3px 9px;border-radius:999px;background:rgba(217,148,18,.12);color:#9a6508;border:1px solid rgba(217,148,18,.5)}
+  .prio.hi{background:var(--bad);color:#fff;border-color:var(--bad)}
+  .recLegend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:-6px 0 12px}
+  .recLegend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+  .rec p{font-size:14px;line-height:1.5}
+  .waIntro{font-size:13px;color:var(--muted);line-height:1.5;margin:-6px 0 14px}
+  .waIntro a,.waDim a{color:var(--accent2);text-decoration:none}
+  .waIntro a:hover,.waDim a:hover{text-decoration:underline}
+  .waGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;align-items:start}
+  .waCap.off{opacity:.55}
+  .waBlurb{font-size:11.5px;color:var(--muted);margin:-4px 0 12px}
+  .waHead a{font-size:15px;font-weight:700;color:var(--text);text-decoration:none}
+  .waHead a:hover{text-decoration:underline}
+  .waCap{background:rgba(130,80,45,.035);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .waHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}
+  .waHead b{font-size:16px}
+  .waHead span{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:18px}
+  .waDim{margin-bottom:12px}
+  .waDim .row{font-size:12.5px;gap:8px}
+  .waDim .row a{font-weight:600}
+  .waDim small{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+  .waNote{font-size:11.5px;color:var(--muted);font-style:italic;margin-top:6px}
+  .waTag{font-size:11.5px;color:var(--accent2);margin-top:8px;opacity:.9}
+  .qwa{font-size:11.5px;color:var(--muted)}
+  @media (max-width:620px){ .waGrid{grid-template-columns:1fr} }
+  .res{list-style:none;margin-top:10px;display:grid;gap:6px}
+  .res li{display:flex;gap:8px;align-items:baseline;font-size:13px;line-height:1.4}
+  .res a{color:var(--accent2);text-decoration:none;border-bottom:1px dashed rgba(185,80,15,.35)}
+  .res a:hover{border-bottom-style:solid}
+  .tag{flex:none;font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:rgba(130,80,45,.06);color:var(--muted)}
+  .tag.book{background:rgba(236,111,134,.16);color:#b23a55}
+  .strengths{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:13px;padding:7px 12px;border-radius:999px;background:rgba(75,150,87,.10);color:var(--good);border:1px solid rgba(75,150,87,.35)}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);background:var(--card2);border:1px solid var(--line);padding:12px 18px;border-radius:12px;font-size:14px;transition:.3s;opacity:0}
+  .toast.show{transform:translateX(-50%);opacity:1}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
+  @media (max-width:620px){
+    .wrap{padding:18px 12px 48px}
+    .card{padding:20px}
+    h2{font-size:23px}
+    .q{font-size:18px}
+    .tiers{grid-template-columns:1fr}
+    .resTop{grid-template-columns:1fr;justify-items:center;text-align:center}
+    .bandLabels{font-size:9px}
+    .stats{grid-template-columns:repeat(3,1fr)}
+    .stat b{font-size:17px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand">
+    <div class="logo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg>
+    </div>
+    <div>
+      <h1>DevOps Maturity Scorecard</h1>
+      <p>For Salesforce orgs</p>
+    </div>
+  </header>
+
+  <!-- INTRO -->
+  <section class="screen active card" id="s-intro">
+    <div class="eyebrow">Assessment</div>
+    <h2>How mature is your Salesforce release process?</h2>
+    <p class="lead">Answer 12 questions about source control, environments, releases, testing, automation and governance. Each answer is also mapped to the five pillars of the Salesforce Well-Architected Framework. Your question set depends on the size of your org, because a 20-user org and a 5,000-user org shouldn't be held to the same bar.</p>
+    <label class="f" for="orgName">Organization name <span style="font-weight:400">(optional)</span></label>
+    <input type="text" id="orgName" placeholder="e.g. Acme Corp" autocomplete="off">
+
+    <label class="f" for="email">Email <span style="font-weight:400">(optional, to email yourself a copy of your results)</span></label>
+    <input type="email" id="email" placeholder="you@company.com" autocomplete="email" inputmode="email">
+    <div class="fieldErr" id="emailErr" role="alert"></div>
+
+    <label class="f" for="userCount">Number of active Salesforce users</label>
+    <input type="number" id="userCount" min="1" inputmode="numeric" placeholder="e.g. 120">
+    <div class="hint" id="levelHint">Enter a user count to see your assessment level.</div>
+    <div class="tiers" id="tierCards"></div>
+
+    <div class="btns"><button class="primary" id="startBtn" disabled>Start assessment</button></div>
+  </section>
+
+  <!-- QUESTIONS -->
+  <section class="screen card" id="s-quiz">
+    <div class="qmeta">
+      <span id="qLevel"></span>
+      <span id="qCount"></span>
+    </div>
+    <div class="progress"><i id="prog"></i></div>
+    <div class="qmeta" style="margin-bottom:10px;flex-wrap:wrap"><span class="cat" id="qCat"></span><span class="qwa" id="qWA"></span></div>
+    <div class="q" id="qText"></div>
+    <div class="opts" id="qOpts"></div>
+    <div class="btns">
+      <button class="ghost" id="backBtn">Back</button>
+      <button class="primary" id="nextBtn" disabled>Next</button>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="screen card" id="s-result">
+    <div class="eyebrow" id="rEyebrow">Your results</div>
+    <div class="resTop" style="margin-top:14px">
+      <div class="gauge">
+        <svg width="220" height="220" viewBox="0 0 220 220">
+          <defs>
+            <linearGradient id="gGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#e8672a"/><stop offset="100%" stop-color="#f5a524"/>
+            </linearGradient>
+          </defs>
+          <circle cx="110" cy="110" r="94" fill="none" stroke="#f1e3d4" stroke-width="16"/>
+          <circle id="gArc" cx="110" cy="110" r="94" fill="none" stroke="url(#gGrad)" stroke-width="16" stroke-linecap="round" stroke-dasharray="590.6" stroke-dashoffset="590.6" style="transition:stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1)"/>
+        </svg>
+        <div class="num"><div><b id="rScore">0</b><span>out of 100</span></div></div>
+      </div>
+      <div>
+        <span class="levelBadge" id="rLevel"></span>
+        <div class="band" id="rBand"></div>
+        <p class="lead" id="rSummary" style="font-size:14px"></p>
+        <div class="bandScale" id="bandScale"></div>
+        <div class="bandLabels"><span>Ad hoc</span><span>Emerging</span><span>Defined</span><span>Managed</span><span>Optimized</span></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="stats">
+        <div class="stat"><b id="stTarget"></b><span>Target for your tier</span></div>
+        <div class="stat"><b id="stGap"></b><span>Gap to target</span></div>
+        <div class="stat"><b id="stQuick"></b><span>Priority fixes</span></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Score by capability</h3>
+      <div id="rBars"></div>
+    </div>
+
+    <div class="section">
+      <h3>Salesforce Well-Architected alignment</h3>
+      <p class="waIntro">How your answers line up with the five pillars of the <a href="https://architect.salesforce.com/docs/architect/well-architected/guide/framework.html" target="_blank" rel="noopener">Salesforce Well-Architected Framework</a>. This scorecard focuses on DevOps, so Operational Excellence gets the most coverage and Fairness is not assessed.</p>
+      <div class="waGrid" id="rWA"></div>
+    </div>
+
+    <div class="section" id="strengthWrap">
+      <h3>Strengths</h3>
+      <div class="strengths" id="rStrengths"></div>
+    </div>
+
+    <div class="section">
+      <h3 id="recHead">Recommended next steps</h3>
+      <div class="recLegend" id="recLegend"><span><i style="background:var(--bad)"></i>High priority: not in place today</span><span><i style="background:var(--warn)"></i>Medium priority: partly in place</span></div>
+      <div class="recs" id="rRecs"></div>
+    </div>
+
+    <div class="sendNote" id="sendNote" style="display:none" role="status"></div>
+
+    <div class="btns">
+      <button class="ghost" id="copyBtn">Copy summary</button>
+      <button class="primary" id="restartBtn">Start over</button>
+    </div>
+  </section>
+
+  <footer>Scores are directional and based on self-reported answers. Not affiliated with or endorsed by Salesforce. Your answers and email address stay in your browser.</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const CATS = {
+  sc:   {name:"Source Control",          icon:"⎇"},
+  env:  {name:"Environments",            icon:"◫"},
+  rel:  {name:"Release Management",      icon:"⇪"},
+  test: {name:"Testing & Quality",       icon:"✓"},
+  auto: {name:"CI/CD Automation",        icon:"⚙"},
+  gov:  {name:"Governance & Recovery",   icon:"⛨"}
+};
+
+const LEVELS = {
+  novice: {
+    label:"Novice", sub:"Up to 50 users", min:1, max:50, color:"var(--novice)", hex:"#5f9433", target:60,
+    blurb:"Small org, often one or two admins. Focus is on safe change habits and basic backups.",
+    questions:[
+      {c:"sc", q:"Where are configuration changes usually made?", o:[
+        "Directly in production","Mostly in production, sometimes in a sandbox","In a sandbox first, then moved to production","Always in a sandbox, with each change tracked"],
+        r:"Stop building directly in production. Make every change in a sandbox first, even small ones."},
+      {c:"sc", q:"Is your metadata (fields, flows, layouts) stored anywhere outside Salesforce?", o:[
+        "No","Occasional manual exports","Some metadata is in Git or Lifecycle Center","All deployable metadata is in version control"],
+        r:"Use Lifecycle Center (formerly DevOps Center, included at no extra cost) so your metadata lands in a Git repo. That gives you history and a way back."},
+      {c:"env", q:"What sandboxes do you use?", o:[
+        "None","One shared Developer sandbox","A Developer sandbox plus a UAT/partial sandbox","A sandbox per builder plus a UAT sandbox"],
+        r:"Use at least one Developer sandbox for building and one separate sandbox for testing."},
+      {c:"env", q:"How often are sandboxes refreshed?", o:[
+        "Never, or only when something breaks","About once a year","Quarterly","On a set schedule tied to releases"],
+        r:"Refresh sandboxes on a regular schedule so testing reflects what's really in production."},
+      {c:"rel", q:"How do changes get to production?", o:[
+        "Rebuilt by hand in production","Change sets","Lifecycle Center or a release tool for some changes","Lifecycle Center or a release tool for every change"],
+        r:"Move from change sets or rebuilding by hand to Lifecycle Center (formerly DevOps Center), so deployments are repeatable and tracked."},
+      {c:"rel", q:"How are changes documented?", o:[
+        "They aren't","Informal notes or messages","A change log or ticket for most changes","Every change is tied to a request or story with an approver"],
+        r:"Keep a simple change log: what changed, why, who asked for it, and when it went live."},
+      {c:"test", q:"How are changes tested before they go live?", o:[
+        "They aren't","The builder tests their own work","A business user tests in a sandbox","A documented UAT sign-off happens"],
+        r:"Have the requester test in a sandbox and sign off before anything goes to production."},
+      {c:"test", q:"When a change breaks something, how do you usually find out?", o:[
+        "Users complain","The admin notices eventually","We check right after deploying","We run a smoke-test checklist after every release"],
+        r:"Write a 5–10 step smoke-test checklist (login, create a record, key flows) to run after each release."},
+      {c:"auto", q:"Are deployments validated before they're deployed?", o:[
+        "No","Sometimes","We validate the change set first","Always validate, then quick deploy in a planned window"],
+        r:"Always run a validation before deploying, and deploy during a planned, low-traffic window."},
+      {c:"auto", q:"Are there automated checks on your flows or code?", o:[
+        "No","We look at Flow error emails when they come in","We run Org Check or Security Health Check now and then","We review Org Check and Health Check results on a schedule"],
+        r:"Install Org Check (free, from Salesforce Labs) to track technical debt, and run Security Health Check every quarter. Salesforce Optimizer has been retired."},
+      {c:"gov", q:"How is your data backed up?", o:[
+        "It isn't","A manual Data Export once in a while","A scheduled weekly Data Export","A backup tool (e.g. Salesforce Backup), with restores tested"],
+        r:"Set up at least a scheduled weekly Data Export, and look at a backup tool that can actually restore data."},
+      {c:"gov", q:"Who has System Administrator access?", o:[
+        "Lots of users, never reviewed","Several users, rarely reviewed","Only a few users, reviewed sometimes","As few as possible, reviewed regularly, with permission sets for everything else"],
+        r:"Cut System Admin access to the people who truly need it, and grant everything else through permission sets."}
+    ]
+  },
+  intermediate: {
+    label:"Intermediate", sub:"51 – 500 users", min:51, max:500, color:"var(--intermediate)", hex:"#c98207", target:70,
+    blurb:"A growing team, with several builders working in parallel. Focus is on source control, pipelines and testing.",
+    questions:[
+      {c:"sc", q:"Is version control the source of truth for your metadata?", o:[
+        "No, the org is the source of truth","Git gets a copy after deployments","Most deployments come from Git","All deployments come from Git, with no direct changes in production"],
+        r:"Make Git the source of truth: every production deployment should come from a branch, not from an org."},
+      {c:"sc", q:"What branching approach do you follow?", o:[
+        "No branching","A single main branch","Feature branches, merged informally","A defined strategy with pull requests and code review"],
+        r:"Adopt a simple branching model (feature → main, or feature → UAT → main) and require pull requests."},
+      {c:"env", q:"What does your environment pipeline look like?", o:[
+        "Dev → Production","Dev → UAT → Production","Dev → Integration → UAT → Production","A full pipeline plus a hotfix path and a staging Full Copy"],
+        r:"Add an integration or QA environment between development and UAT so parallel work is merged and tested early."},
+      {c:"env", q:"How do sandboxes get test data?", o:[
+        "Entered by hand when needed","A Partial Copy template","Seeding scripts or a data tool","Automated seeding with sensitive data masked"],
+        r:"Script your test data seeding (SFDX data plans or a data tool) and mask sensitive data with Data Mask."},
+      {c:"rel", q:"What do you use to deploy?", o:[
+        "Change sets","Lifecycle Center (formerly DevOps Center)","A release tool (e.g. Gearset, Copado, Flosum) for some releases","A release tool or pipeline for every release"],
+        r:"Standardize on one deployment tool for every release, so nothing goes around the process."},
+      {c:"rel", q:"How would you describe your release cadence?", o:[
+        "Whenever something is ready","Large monthly or quarterly batches","Regular releases tied to sprints","Small, predictable, frequent releases"],
+        r:"Move to a regular release calendar with smaller batches, so releases are lower risk and easier to roll back."},
+      {c:"test", q:"How do you approach Apex tests?", o:[
+        "Just enough to reach 75% coverage","Coverage plus a few asserts","Meaningful asserts, run on every deployment","Run automatically on every pull request, with coverage thresholds"],
+        r:"Write Apex tests that check real outcomes, not just coverage, and run them on every pull request."},
+      {c:"test", q:"How do you regression test?", o:[
+        "We don't","Ad hoc clicking around","Manual test scripts for key processes","Automated UI tests for critical processes"],
+        r:"Write down your 10 most critical business processes as regression scripts, then automate the top few."},
+      {c:"auto", q:"What happens automatically when a pull request is opened?", o:[
+        "Nothing","Someone runs a validation by hand","An automatic validation deployment and test run","Validate, test and deploy automatically through the pipeline"],
+        r:"Set up CI to validate and run tests automatically on every pull request (GitHub Actions + Salesforce CLI works well)."},
+      {c:"auto", q:"Do you use static code analysis?", o:[
+        "No","Occasionally, by hand","Developers run Salesforce Code Analyzer or PMD locally","Quality gates in the pipeline block bad code"],
+        r:"Add Salesforce Code Analyzer to your pipeline and fail builds on high-severity issues."},
+      {c:"gov", q:"What's your backup and restore position?", o:[
+        "Weekly Data Export at most","Metadata in Git, no data backup","A backup tool covering data and metadata","A backup tool with tested restores and defined recovery targets"],
+        r:"Use a backup tool that covers data and metadata, and test a restore at least once a quarter."},
+      {c:"gov", q:"How is change approval handled?", o:[
+        "No formal approval","Informal sign-off","Approvals recorded in tickets","Recorded approvals plus a review after each release"],
+        r:"Record approvals on each story, and hold a short review after each release to learn from problems."}
+    ]
+  },
+  advanced: {
+    label:"Advanced", sub:"500+ users", min:501, max:Infinity, color:"var(--advanced)", hex:"#d04866", target:80,
+    blurb:"An enterprise-scale org with several teams. Focus is on modular delivery, measurable flow and resilience.",
+    questions:[
+      {c:"sc", q:"How is your metadata organized in source control?", o:[
+        "Metadata API format pulled from the org","SFDX source format in one repo","Modular folders by business domain","Unlocked or 2GP packages with managed dependencies"],
+        r:"Break the monolith into domain folders, then into unlocked packages, so teams can release on their own."},
+      {c:"sc", q:"How is code review enforced?", o:[
+        "It isn't","Optional reviews","Pull requests require approval","Required reviews, code owners and automated status checks"],
+        r:"Protect main branches: require approvals and passing checks, and add code owners for each domain."},
+      {c:"env", q:"How do developers get environments to work in?", o:[
+        "Shared sandboxes","A Developer sandbox each","Scratch orgs for some work","Automated scratch orgs or sandbox pools, created from source"],
+        r:"Move to scratch orgs or sandbox pooling built from source, so every developer starts from a clean, known state."},
+      {c:"env", q:"How do you handle drift between environments?", o:[
+        "We don't know how much drift there is","We check when something breaks","Periodic org comparisons","Automated drift detection with alerts"],
+        r:"Schedule automated comparisons between production and Git, and alert on any change made outside the pipeline."},
+      {c:"rel", q:"How often do you deploy to production?", o:[
+        "Quarterly or less","Monthly","Weekly","On demand, several times a week"],
+        r:"Aim for smaller, more frequent releases. Packaging and automation are what make that safe."},
+      {c:"rel", q:"What is your rollback strategy?", o:[
+        "None","Rebuild by hand","Rollback with a release tool","A planned rollback plus feature toggles (Custom Metadata or Custom Permissions)"],
+        r:"Write a rollback plan for every release, and use feature toggles so you can switch a change off without redeploying."},
+      {c:"test", q:"What does your automated testing cover?", o:[
+        "Manual testing only","Unit tests only","Unit tests plus some UI automation","Layered unit, integration, UI and performance tests in the pipeline"],
+        r:"Build a layered test suite: Apex and Jest unit tests, integration tests for APIs, and UI automation for critical journeys."},
+      {c:"test", q:"Do you track change failure rate and the other DORA metrics?", o:[
+        "No","Anecdotally","Some metrics tracked","All four DORA metrics on a dashboard, with targets"],
+        r:"Track the four DORA metrics (deployment frequency, lead time, change failure rate, time to restore) and set targets."},
+      {c:"auto", q:"How much of your pipeline is automated?", o:[
+        "Partly scripted","CI builds only","CI plus automated deploys to non-production","Full CI/CD with gated, automated promotion to production"],
+        r:"Automate promotion through every environment, with approval gates only where risk calls for them."},
+      {c:"auto", q:"What security scanning runs in your pipeline?", o:[
+        "None","Manual reviews","Salesforce Code Analyzer in the pipeline","Code, dependency and secret scanning with blocking gates"],
+        r:"Add code, dependency and secret scanning to the pipeline, and block merges on critical findings."},
+      {c:"gov", q:"How do you monitor production after releases?", o:[
+        "Error emails only","Debug logs when needed","Event Monitoring or structured Apex logging","Proactive alerting with Event Monitoring and centralized logs"],
+        r:"Centralize error logging (e.g. Nebula Logger) and set alerts on error spikes after each release."},
+      {c:"gov", q:"How mature is disaster recovery?", o:[
+        "Data Export only","Backup tool, restores never tested","Restores tested once in a while","Automated, regularly tested recovery with defined recovery targets"],
+        r:"Set recovery targets (how much data you can lose, how fast you must be back) and rehearse a restore every quarter."}
+    ]
+  }
+};
+
+// Supplemental resources for each question's recommendation (same order as LEVELS[level].questions).
+// Book chapters link to the Springer chapter page for Andrew Davis, "Mastering Salesforce DevOps" (Apress, 2019).
+const BOOK = n => ({k:"book", t:`Mastering Salesforce DevOps, Ch. ${n}: ${{3:"DevOps",5:"Application Architecture",6:"Environment Management",7:"The Delivery Pipeline",8:"Quality and Testing",9:"Deploying",10:"Releasing to Users",11:"Keeping the Lights On"}[n]}`, u:`https://doi.org/10.1007/978-1-4842-5473-8_${n}`});
+const R = {
+  lifecycle:   {k:"trailhead", t:"Lifecycle Center (formerly DevOps Center)", u:"https://trailhead.salesforce.com/content/learn/modules/devops-center-quick-look"},
+  gitBasics:   {k:"trailhead", t:"Git and GitHub Basics", u:"https://trailhead.salesforce.com/content/learn/modules/git-and-git-hub-basics"},
+  sbxCreate:   {k:"docs", t:"Create a Sandbox", u:"https://help.salesforce.com/s/articleView?id=sf.data_sandbox_create.htm"},
+  sbxRefresh:  {k:"docs", t:"Refresh a Sandbox", u:"https://help.salesforce.com/s/articleView?id=sf.data_sandbox_refresh.htm"},
+  changeSets:  {k:"docs", t:"Change Sets (validate before deploy)", u:"https://help.salesforce.com/s/articleView?id=sf.changesets.htm"},
+  orgCheck:    {k:"guide", t:"Org Check (free, Salesforce Labs)", u:"https://github.com/SalesforceLabs/OrgCheck"},
+  healthCheck: {k:"trailhead", t:"Security Basics: Health Check", u:"https://trailhead.salesforce.com/content/learn/modules/security_basics"},
+  dataExport:  {k:"docs", t:"Export Backup Data from Salesforce", u:"https://help.salesforce.com/s/articleView?id=sf.admin_exportdata.htm"},
+  backupTH:    {k:"trailhead", t:"Backup and Recovery Essentials", u:"https://trailhead.salesforce.com/content/learn/modules/backup-recover-basics"},
+  backupProd:  {k:"docs", t:"Salesforce Backup & Recover", u:"https://www.salesforce.com/salesforce-backup"},
+  permSets:    {k:"docs", t:"Permission Sets", u:"https://help.salesforce.com/s/articleView?id=sf.permissionsets.htm"},
+  dataSec:     {k:"trailhead", t:"Data Security", u:"https://trailhead.salesforce.com/content/learn/modules/data_security"},
+  waResilient: {k:"guide", t:"Well-Architected: Operational Excellence", u:"https://architect.salesforce.com/docs/architect/well-architected/guide/operational-excellence.html"},
+  featureBr:   {k:"guide", t:"Feature Branch Workflow (Atlassian)", u:"https://www.atlassian.com/git/tutorials/comparing-workflows/feature-branch-workflow"},
+  protBranch:  {k:"docs", t:"About Protected Branches (GitHub)", u:"https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches"},
+  codeOwners:  {k:"docs", t:"About Code Owners (GitHub)", u:"https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners"},
+  secretScan:  {k:"docs", t:"Secret Scanning (GitHub)", u:"https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning"},
+  dataMaskTH:  {k:"trailhead", t:"Secure Data in Sandbox Orgs (Data Mask)", u:"https://trailhead.salesforce.com/content/learn/modules/salesforce-data-mask"},
+  dataMask:    {k:"docs", t:"Data Mask Overview", u:"https://help.salesforce.com/s/articleView?id=sf.data_mask_overview.htm"},
+  dora:        {k:"guide", t:"DORA's software delivery metrics", u:"https://dora.dev/guides/dora-metrics/"},
+  apexTest:    {k:"trailhead", t:"Apex Unit Testing", u:"https://trailhead.salesforce.com/content/learn/modules/apex_testing"},
+  ciGuide:     {k:"guide", t:"What Is Continuous Integration (Atlassian)", u:"https://www.atlassian.com/continuous-delivery/continuous-integration"},
+  sfdxTH:      {k:"trailhead", t:"Build Apps with Salesforce CLI and DX Tools", u:"https://trailhead.salesforce.com/content/learn/modules/sfdx_app_dev"},
+  codeAnalyzer:{k:"docs", t:"Salesforce Code Analyzer", u:"https://developer.salesforce.com/docs/platform/salesforce-code-analyzer/guide"},
+  unlockedDoc: {k:"docs", t:"Unlocked Packages (Salesforce DX Developer Guide)", u:"https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_unlocked_pkg_intro.htm"},
+  unlockedTH:  {k:"trailhead", t:"Unlocked Packages for Customers", u:"https://trailhead.salesforce.com/content/learn/modules/unlocked-packages-for-customers"},
+  auditTrail:  {k:"docs", t:"Monitor Setup Changes with Setup Audit Trail", u:"https://help.salesforce.com/s/articleView?id=sf.admin_monitorsetup.htm"},
+  toggles:     {k:"guide", t:"Feature Toggles (Martin Fowler)", u:"https://martinfowler.com/articles/feature-toggles.html"},
+  customPerms: {k:"docs", t:"Custom Permissions", u:"https://help.salesforce.com/s/articleView?id=sf.custom_perms_overview.htm"},
+  nebula:      {k:"guide", t:"Nebula Logger (open source)", u:"https://github.com/jongpie/NebulaLogger"},
+  eventMon:    {k:"trailhead", t:"Event Monitoring", u:"https://trailhead.salesforce.com/content/learn/modules/event_monitoring"}
+};
+const LINKS = {
+  novice: [
+    [R.sbxCreate, BOOK(6)],
+    [R.lifecycle, R.gitBasics, BOOK(7)],
+    [R.sbxCreate, BOOK(6)],
+    [R.sbxRefresh, BOOK(6)],
+    [R.lifecycle, BOOK(9)],
+    [R.waResilient],
+    [BOOK(8)],
+    [BOOK(8)],
+    [R.changeSets, BOOK(9)],
+    [R.orgCheck, R.healthCheck],
+    [R.dataExport, R.backupTH, BOOK(11)],
+    [R.permSets, R.dataSec]
+  ],
+  intermediate: [
+    [R.waResilient, BOOK(7)],
+    [R.featureBr, R.protBranch, BOOK(7)],
+    [R.waResilient, BOOK(6)],
+    [R.dataMaskTH, R.dataMask, BOOK(6)],
+    [R.lifecycle, BOOK(9)],
+    [R.dora, BOOK(10)],
+    [R.apexTest, BOOK(8)],
+    [BOOK(8)],
+    [R.ciGuide, R.sfdxTH, BOOK(7)],
+    [R.codeAnalyzer, BOOK(8)],
+    [R.backupTH, R.backupProd, BOOK(11)],
+    [R.waResilient]
+  ],
+  advanced: [
+    [R.unlockedDoc, R.unlockedTH, BOOK(5)],
+    [R.protBranch, R.codeOwners],
+    [R.sfdxTH, BOOK(6)],
+    [R.auditTrail, R.waResilient],
+    [R.dora, BOOK(3)],
+    [R.toggles, R.customPerms, BOOK(10)],
+    [R.apexTest, BOOK(8)],
+    [R.dora, BOOK(3)],
+    [R.ciGuide, BOOK(7)],
+    [R.codeAnalyzer, R.secretScan, BOOK(8)],
+    [R.nebula, R.eventMon, BOOK(11)],
+    [R.waResilient, R.backupTH, BOOK(11)]
+  ]
+};
+// Salesforce Well-Architected Framework (five-pillar version, Sept 2026): Pillar > focus area.
+// Legacy Trusted/Easy/Adaptable topics were re-homed per Salesforce's "Legacy Framework Mapping" page.
+const WA_BASE = "https://architect.salesforce.com/docs/architect/well-architected/guide/";
+const WA_PILLARS = [
+  {p:"Trust", u:WA_BASE+"trust.html", blurb:"secure, compliant design"},
+  {p:"Reliability", u:WA_BASE+"reliability.html", blurb:"keep working and recover gracefully"},
+  {p:"Operational Excellence", u:WA_BASE+"operational-excellence.html", blurb:"observe, automate, continuously improve"},
+  {p:"Resource and Cost Optimization", u:WA_BASE+"resource-and-cost-optimization.html", blurb:"invest intentionally for long-term value"},
+  {p:"Fairness", u:WA_BASE+"fairness.html", blurb:"transparent, accessible, equitable systems"}
+];
+const WA_PU = Object.fromEntries(WA_PILLARS.map(x => [x.p, x.u]));
+const WA = {
+  iam:      {p:"Trust", dim:"Identity and Access Management"},
+  datagov:  {p:"Trust", dim:"Data Governance"},
+  secdev:   {p:"Trust", dim:"Secure Development"},
+  dr:       {p:"Reliability", dim:"Disaster Recovery"},
+  load:     {p:"Reliability", dim:"Load Testing"},
+  devops:   {p:"Operational Excellence", dim:"DevOps (source control, CI/CD, testing)"},
+  obs:      {p:"Operational Excellence", dim:"Observability and Monitoring"},
+  incident: {p:"Operational Excellence", dim:"Incident Management"},
+  improve:  {p:"Operational Excellence", dim:"Continuous Improvement (DORA)"},
+  gov:      {p:"Operational Excellence", dim:"Governance"},
+  maint:    {p:"Resource and Cost Optimization", dim:"Maintainability and Technical Debt"},
+  pkg:      {p:"Resource and Cost Optimization", dim:"Packaging and Modularity"}
+};
+Object.values(WA).forEach(d => d.u = WA_PU[d.p]);
+// One array of focus-area keys per question, same order as LEVELS[level].questions.
+const WAMAP = {
+  novice: [
+    ["devops"],["devops"],["devops"],["devops"],["devops"],["gov","devops"],
+    ["devops"],["obs","incident"],["devops"],["maint","iam"],["dr"],["iam"]
+  ],
+  intermediate: [
+    ["devops"],["devops"],["devops"],["devops","datagov"],["devops"],["devops","improve"],
+    ["devops"],["devops"],["devops"],["secdev","maint"],["dr"],["gov"]
+  ],
+  advanced: [
+    ["pkg"],["devops","maint"],["devops"],["devops","obs"],["improve"],["incident"],
+    ["devops","load"],["improve"],["devops"],["secdev"],["obs","incident"],["dr"]
+  ]
+};
+const waLabel = k => `${WA[k].p} › ${WA[k].dim}`;
+
+const TAGS = {book:"Book", trailhead:"Trailhead", docs:"Docs", guide:"Guide"};
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+
+const BANDS = [
+  {min:0,  name:"Ad hoc",    color:"#d63f37", text:"Changes depend on individuals and memory. Risk of outages and lost work is high."},
+  {min:25, name:"Emerging",  color:"#e0682a", text:"Some good habits exist, but they're inconsistent and depend on who's doing the work."},
+  {min:50, name:"Defined",   color:"#d99412", text:"A repeatable process is in place. The next gains come from automation and stronger testing."},
+  {min:70, name:"Managed",   color:"#93a12b", text:"A solid, measurable process. Focus on speed, resilience and removing manual gates."},
+  {min:85, name:"Optimized", color:"#4b9657", text:"Best-in-class for your tier. Keep refining and share the practices across teams."}
+];
+
+const $ = id => document.getElementById(id);
+let state = { level:null, users:0, org:"", idx:0, answers:[] };
+
+function levelFor(n){
+  if(!n || n < 1) return null;
+  if(n <= 50) return "novice";
+  if(n <= 500) return "intermediate";
+  return "advanced";
+}
+
+function renderTiers(active){
+  $("tierCards").innerHTML = Object.entries(LEVELS).map(([k,l]) => `
+    <div class="tier ${active===k?'on':''}" style="${active===k?`border-color:${l.hex}`:''}">
+      <div class="dot" style="background:${l.hex}"></div>
+      <b>${l.label}</b><span>${l.sub}</span>
+    </div>`).join("");
+}
+
+function badge(level){
+  const l = LEVELS[level];
+  return `<span class="levelBadge" style="background:${l.hex}22;color:${l.hex};border:1px solid ${l.hex}55">● ${l.label}</span>`;
+}
+
+function show(id){
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  $(id).classList.add("active");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+// Email is optional. If provided it must look like a valid address.
+const EMAIL_RE = /^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
+// To send real emails, point this at an HTTPS endpoint that accepts
+// POST {to, subject, text} as JSON (see README: "Email delivery").
+// Leave empty to fall back to opening the visitor's mail app.
+const EMAIL_ENDPOINT = "";
+const emailVal = () => $("email").value.trim();
+const emailOk = () => !emailVal() || EMAIL_RE.test(emailVal());
+function refreshStart(){
+  const n = parseInt($("userCount").value,10);
+  $("startBtn").disabled = !(levelFor(n) && emailOk());
+}
+function validateEmailUI(showErr){
+  const bad = !emailOk();
+  $("email").classList.toggle("bad", bad);
+  $("emailErr").textContent = bad && showErr ? "Enter a valid email address (like you@company.com) or leave it blank." : "";
+}
+$("email").addEventListener("input", () => { validateEmailUI(false); refreshStart(); });
+$("email").addEventListener("blur", () => validateEmailUI(true));
+
+$("userCount").addEventListener("input", e => {
+  const n = parseInt(e.target.value,10);
+  const lv = levelFor(n);
+  renderTiers(lv);
+  refreshStart();
+  $("levelHint").innerHTML = lv
+    ? `${n.toLocaleString()} users puts you at the <b style="color:${LEVELS[lv].hex}">${LEVELS[lv].label}</b> level. ${LEVELS[lv].blurb}`
+    : "Enter a user count to see your assessment level.";
+});
+
+$("startBtn").addEventListener("click", () => {
+  state.users = parseInt($("userCount").value,10);
+  state.level = levelFor(state.users);
+  state.org = $("orgName").value.trim();
+  state.email = emailVal();
+  state.idx = 0;
+  state.answers = new Array(LEVELS[state.level].questions.length).fill(null);
+  renderQ(); show("s-quiz");
+});
+
+function renderQ(){
+  const L = LEVELS[state.level], Q = L.questions[state.idx], total = L.questions.length;
+  $("qLevel").innerHTML = badge(state.level);
+  $("qCount").textContent = `Question ${state.idx+1} of ${total}`;
+  $("prog").style.width = `${(state.idx)/total*100}%`;
+  $("qCat").innerHTML = `<span style="color:var(--accent2)">${CATS[Q.c].icon}</span> ${CATS[Q.c].name}`;
+  $("qWA").textContent = "Well-Architected: " + (WAMAP[state.level][state.idx] || []).map(waLabel).join(" · ");
+  $("qText").textContent = Q.q;
+  $("qOpts").innerHTML = Q.o.map((t,i) => `
+    <button class="opt ${state.answers[state.idx]===i?'sel':''}" data-i="${i}">
+      <span class="k">${"ABCD"[i]}</span><span>${t}</span>
+    </button>`).join("");
+  $("qOpts").querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => {
+    state.answers[state.idx] = +b.dataset.i;
+    renderQ();
+  }));
+  $("nextBtn").disabled = state.answers[state.idx] === null;
+  $("nextBtn").textContent = state.idx === total-1 ? "See my score" : "Next";
+}
+
+$("nextBtn").addEventListener("click", () => {
+  const total = LEVELS[state.level].questions.length;
+  if(state.idx < total-1){ state.idx++; renderQ(); }
+  else { $("prog").style.width = "100%"; renderResults(); show("s-result"); sendResults(); }
+});
+$("backBtn").addEventListener("click", () => {
+  if(state.idx === 0) show("s-intro");
+  else { state.idx--; renderQ(); }
+});
+document.addEventListener("keydown", e => {
+  if(!$("s-quiz").classList.contains("active")) return;
+  const map = {a:0,b:1,c:2,d:3,"1":0,"2":1,"3":2,"4":3};
+  const k = e.key.toLowerCase();
+  if(k in map){ state.answers[state.idx] = map[k]; renderQ(); }
+  if(e.key === "Enter" && !$("nextBtn").disabled) $("nextBtn").click();
+});
+
+function compute(){
+  const L = LEVELS[state.level];
+  const catScores = {};
+  L.questions.forEach((q,i) => {
+    catScores[q.c] = catScores[q.c] || {got:0,max:0};
+    catScores[q.c].got += state.answers[i];
+    catScores[q.c].max += 3;
+  });
+  const cats = Object.entries(catScores).map(([k,v]) => ({k, name:CATS[k].name, pct:Math.round(v.got/v.max*100)}));
+  const overall = Math.round(cats.reduce((s,c)=>s+c.pct,0)/cats.length);
+  const band = [...BANDS].reverse().find(b => overall >= b.min);
+  const recs = L.questions
+    .map((q,i) => ({q, a:state.answers[i], links:LINKS[state.level][i] || [], wa:WAMAP[state.level][i] || []}))
+    .filter(x => x.a < 2)
+    .sort((x,y) => x.a - y.a)
+    .slice(0,5);
+  // Well-Architected: average the answers mapped to each dimension, then roll up to capabilities.
+  const dimAcc = {};
+  L.questions.forEach((q,i) => (WAMAP[state.level][i] || []).forEach(k => {
+    dimAcc[k] = dimAcc[k] || {got:0,max:0,n:0};
+    dimAcc[k].got += state.answers[i]; dimAcc[k].max += 3; dimAcc[k].n++;
+  }));
+  const wa = WA_PILLARS.map(({p, u, blurb}) => {
+    const dims = Object.keys(WA).filter(k => WA[k].p === p && dimAcc[k])
+      .map(k => ({k, ...WA[k], pct:Math.round(dimAcc[k].got/dimAcc[k].max*100), n:dimAcc[k].n}));
+    const pct = dims.length ? Math.round(dims.reduce((s,d)=>s+d.pct*d.n,0)/dims.reduce((s,d)=>s+d.n,0)) : null;
+    return {p, u, blurb, pct, dims};
+  });
+  return {L, cats, overall, band, recs, wa};
+}
+
+function colorFor(p){ return p>=85?"#4b9657":p>=70?"#93a12b":p>=50?"#d99412":p>=25?"#e0682a":"#d63f37"; }
+
+function renderResults(){
+  const {L, cats, overall, band, recs, wa} = compute();
+  $("rWA").innerHTML = wa.map(c => `
+    <div class="waCap ${c.pct===null?'off':''}">
+      <div class="waHead"><a href="${esc(c.u)}" target="_blank" rel="noopener">${c.p}</a><span style="color:${c.pct===null?'var(--muted)':colorFor(c.pct)}">${c.pct===null?'—':c.pct}</span></div>
+      <p class="waBlurb">${c.blurb}</p>
+      ${c.dims.map(d => `
+        <div class="bar waDim"><div class="row"><span>${d.dim}</span><span>${d.pct}</span></div>
+        <div class="track"><div class="fill" data-w="${d.pct}" style="background:${colorFor(d.pct)}"></div></div>
+        <small>${d.n} question${d.n>1?'s':''}</small></div>`).join("")}
+      ${c.pct===null ? `<p class="waNote">Not assessed by this scorecard.</p>` : ""}
+    </div>`).join("");
+  $("rEyebrow").textContent = state.org ? `${state.org} · ${state.users.toLocaleString()} users` : `${state.users.toLocaleString()} users`;
+  $("rLevel").outerHTML = `<span id="rLevel">${badge(state.level)}</span>`;
+  $("rBand").textContent = band.name;
+  $("rBand").style.color = band.color;
+  $("rSummary").textContent = band.text;
+  $("bandScale").innerHTML = BANDS.map(b => `<div class="${b===band?'on':''}" style="background:${b.color};color:${b.color}"></div>`).join("");
+
+  const gap = Math.max(0, L.target - overall);
+  $("stTarget").textContent = L.target;
+  $("stGap").textContent = gap ? `−${gap}` : "Met ✓";
+  $("stGap").style.color = gap ? "var(--warn)" : "var(--good)";
+  $("stQuick").textContent = recs.length;
+
+  $("rBars").innerHTML = cats.map(c => `
+    <div class="bar"><div class="row"><span>${CATS[c.k].icon}&nbsp; ${c.name}</span><span>${c.pct}</span></div>
+    <div class="track"><div class="fill" data-w="${c.pct}" style="background:${colorFor(c.pct)}"></div></div></div>`).join("");
+
+  const strong = cats.filter(c => c.pct >= 75);
+  $("strengthWrap").style.display = strong.length ? "" : "none";
+  $("rStrengths").innerHTML = strong.map(c => `<span class="chip">✓ ${c.name}</span>`).join("");
+
+  const perfect = overall === 100;
+  $("recHead").textContent = perfect ? "Keep it up" : "Recommended next steps";
+  $("recLegend").style.display = recs.length && !perfect ? "" : "none";
+  $("rRecs").innerHTML = perfect
+    ? `<div class="rec perfect"><div><p>Your org is operating at the top of the scale for its tier. Keep iterating on your process, and review it periodically (for example each quarter, and after major releases or team changes) to make sure it keeps working as well as it does today.</p></div></div>`
+    : recs.length ? recs.map((x,i) => `
+    <div class="rec ${x.a===0?'hi':''}"><span class="num">${i+1}</span><div><div class="meta"><span class="prio ${x.a===0?'hi':''}">${x.a===0?'High priority':'Medium priority'}</span><small>${CATS[x.q.c].name}</small></div><p>${x.q.r}</p>${x.wa.length ? `<div class="waTag">Well-Architected: ${x.wa.map(waLabel).join(" · ")}</div>` : ""}${x.links.length ? `<ul class="res">${x.links.map(l => `<li><span class="tag ${l.k}">${TAGS[l.k]}</span><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a></li>`).join("")}</ul>` : ""}</div></div>`).join("")
+    : `<div class="rec" style="border-left-color:var(--good)"><div><small>Nice work</small><p>No critical gaps. Look at the next tier's practices to keep improving.</p></div></div>`;
+
+  // animate
+  const arc = $("gArc"), C = 590.6;
+  arc.style.stroke = "url(#gGrad)";
+  arc.style.strokeDashoffset = C;
+  requestAnimationFrame(() => setTimeout(() => {
+    arc.style.strokeDashoffset = C - C*overall/100;
+    document.querySelectorAll(".fill").forEach(f => f.style.width = f.dataset.w + "%");
+  }, 80));
+  const start = performance.now();
+  (function tick(t){
+    const p = Math.min(1,(t-start)/1400), e = 1-Math.pow(1-p,3);
+    $("rScore").textContent = Math.round(overall*e);
+    if(p<1) requestAnimationFrame(tick);
+  })(start);
+
+  state.summary = [
+    `Salesforce DevOps Maturity Scorecard${state.org ? " — "+state.org : ""}`,
+    `Level: ${L.label} (${state.users.toLocaleString()} users)`,
+    `Overall: ${overall}/100 (${band.name}); target for tier: ${L.target}`,
+    "",
+    ...cats.map(c => `• ${c.name}: ${c.pct}`),
+    "",
+    "Salesforce Well-Architected alignment:",
+    ...wa.flatMap(c => [`• ${c.p}: ${c.pct===null ? "not assessed" : c.pct}`, ...c.dims.map(d => `    – ${d.dim}: ${d.pct}`)]),
+    "",
+    "Next steps:",
+    ...(perfect ? ["- Perfect score. Keep iterating and review periodically to keep things running optimally."] : recs.length ? recs.flatMap((x,i) => [`${i+1}. [${x.a===0?'HIGH':'MEDIUM'}] ${x.q.r}`, ...x.links.map(l => `    · ${l.t}: ${l.u}`)]) : ["- No critical gaps."])
+  ].join("\n");
+}
+
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2200); }
+
+async function sendResults(){
+  const note = $("sendNote");
+  note.className = "sendNote"; note.style.display = "none";
+  const to = state.email;
+  if(!to || !EMAIL_RE.test(to)) return;
+  const subject = `Your Salesforce DevOps scorecard${state.org ? " — "+state.org : ""}`;
+  const text = `${state.summary}\n\nThis summary is directional and based on self-reported answers.`;
+  note.style.display = "";
+  if(EMAIL_ENDPOINT){
+    note.textContent = `Sending your results to ${to}…`;
+    try{
+      const r = await fetch(EMAIL_ENDPOINT, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({to, subject, text})});
+      if(!r.ok) throw new Error(r.status);
+      note.className = "sendNote ok"; note.textContent = `Results emailed to ${to}.`;
+      return;
+    }catch(e){ /* fall through to the mail-app fallback */ }
+  }
+  const href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+  note.innerHTML = `${EMAIL_ENDPOINT ? "We couldn't send the email automatically. " : ""}<a href="${href}">Open your mail app</a> to send yourself a copy of these results.`;
+}
+
+$("copyBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(state.summary); toast("Summary copied"); }
+  catch(e){ toast("Couldn't copy. Your browser blocked it."); }
+});
+$("restartBtn").addEventListener("click", () => {
+  $("userCount").value = ""; $("orgName").value = ""; $("email").value = "";
+  validateEmailUI(false); $("sendNote").style.display = "none";
+  $("startBtn").disabled = true; renderTiers(null);
+  $("levelHint").textContent = "Enter a user count to see your assessment level.";
+  show("s-intro");
+});
+
+renderTiers(null);
+</script>
+</body>
+</html>
