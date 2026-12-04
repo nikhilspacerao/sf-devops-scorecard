@@ -41,13 +41,8 @@
   .tier span{font-size:12px;color:var(--muted)}
   .tier.on{transform:translateY(-3px);background:rgba(130,80,45,.06)}
   label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 8px}
-  input[type=text],input[type=email],input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:14px 16px;font-size:16px;font-family:inherit;outline:none;transition:border .2s}
+  input[type=text],input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:14px 16px;font-size:16px;font-family:inherit;outline:none;transition:border .2s}
   input:focus{border-color:var(--accent)}
-  input.bad{border-color:var(--bad)}
-  .fieldErr{font-size:12px;color:var(--bad);margin-top:6px;min-height:0}
-  .sendNote{margin-top:16px;font-size:13px;color:var(--muted);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-  .sendNote.ok{color:var(--good)}
-  .sendNote a{color:var(--accent2);font-weight:600}
   .hint{font-size:12px;color:var(--muted);margin-top:8px;min-height:18px}
   .btns{display:flex;gap:10px;margin-top:24px;flex-wrap:wrap}
   button{font-family:inherit;cursor:pointer;border:none;border-radius:12px;padding:14px 22px;font-size:15px;font-weight:700;transition:.2s}
@@ -172,10 +167,6 @@
     <label class="f" for="orgName">Organization name <span style="font-weight:400">(optional)</span></label>
     <input type="text" id="orgName" placeholder="e.g. Acme Corp" autocomplete="off">
 
-    <label class="f" for="email">Email <span style="font-weight:400">(optional, to email yourself a copy of your results)</span></label>
-    <input type="email" id="email" placeholder="you@company.com" autocomplete="email" inputmode="email">
-    <div class="fieldErr" id="emailErr" role="alert"></div>
-
     <label class="f" for="userCount">Number of active Salesforce users</label>
     <input type="number" id="userCount" min="1" step="1" inputmode="numeric" placeholder="e.g. 120">
     <div class="hint" id="levelHint">Enter a user count to see your assessment level.</div>
@@ -255,15 +246,13 @@
       <div class="recs" id="rRecs"></div>
     </div>
 
-    <div class="sendNote" id="sendNote" style="display:none" role="status"></div>
-
     <div class="btns">
       <button class="ghost" id="copyBtn">Copy summary</button>
       <button class="primary" id="restartBtn">Start over</button>
     </div>
   </section>
 
-  <footer>Scores are directional and based on self-reported answers. Not affiliated with or endorsed by Salesforce. Your answers and email address stay in your browser.</footer>
+  <footer>Scores are directional and based on self-reported answers. Not affiliated with or endorsed by Salesforce. Your answers stay in your browser.</footer>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -569,27 +558,11 @@ function show(id){
   window.scrollTo({top:0,behavior:"smooth"});
 }
 
-// Email is optional. If provided it must look like a valid address.
-const EMAIL_RE = /^[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
-// To send real emails, point this at an HTTPS endpoint that accepts
-// POST {to, subject, text} as JSON (see README: "Email delivery").
-// Leave empty to fall back to opening the visitor's mail app.
-const EMAIL_ENDPOINT = "";
 const userVal = () => Number($("userCount").value);
-const emailVal = () => $("email").value.trim();
-const emailOk = () => !emailVal() || EMAIL_RE.test(emailVal());
 function refreshStart(){
   const n = userVal();
-  $("startBtn").disabled = !(levelFor(n) && emailOk());
+  $("startBtn").disabled = !levelFor(n);
 }
-function validateEmailUI(showErr){
-  const bad = !emailOk();
-  $("email").classList.toggle("bad", bad);
-  $("emailErr").textContent = bad && showErr ? "Enter a valid email address (like you@company.com) or leave it blank." : "";
-}
-$("email").addEventListener("input", () => { validateEmailUI(false); refreshStart(); });
-$("email").addEventListener("blur", () => validateEmailUI(true));
-
 $("userCount").addEventListener("input", e => {
   const n = userVal();
   const lv = levelFor(n);
@@ -606,7 +579,6 @@ $("startBtn").addEventListener("click", () => {
   const sameTier = level === state.level;
   state.level = level;
   state.org = $("orgName").value.trim();
-  state.email = emailVal();
   state.idx = 0;
   if(!sameTier) state.answers = new Array(LEVELS[level].questions.length).fill(null);
   renderQ(); show("s-quiz");
@@ -637,7 +609,7 @@ function renderQ(){
 $("nextBtn").addEventListener("click", () => {
   const total = LEVELS[state.level].questions.length;
   if(state.idx < total-1){ state.idx++; renderQ(); }
-  else { $("prog").style.width = "100%"; renderResults(); show("s-result"); sendResults(); }
+  else { $("prog").style.width = "100%"; renderResults(); show("s-result"); }
 });
 $("backBtn").addEventListener("click", () => {
   if(state.idx === 0) show("s-intro");
@@ -770,36 +742,13 @@ function renderResults(){
 
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2200); }
 
-async function sendResults(){
-  const note = $("sendNote");
-  note.className = "sendNote"; note.style.display = "none";
-  const to = state.email;
-  if(!to || !EMAIL_RE.test(to)) return;
-  const subject = `Your Salesforce DevOps scorecard${state.org ? " — "+state.org : ""}`;
-  const short = state.summary.split("\n").filter(l => !l.startsWith("    ")).join("\n");
-  const text = `${EMAIL_ENDPOINT ? state.summary : short}\n\nThis summary is directional and based on self-reported answers.`;
-  note.style.display = "";
-  if(EMAIL_ENDPOINT){
-    note.textContent = `Sending your results to ${to}…`;
-    try{
-      const r = await fetch(EMAIL_ENDPOINT, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({to, subject, text})});
-      if(!r.ok) throw new Error(r.status);
-      note.className = "sendNote ok"; note.textContent = `Results emailed to ${to}.`;
-      return;
-    }catch(e){ /* fall through to the mail-app fallback */ }
-  }
-  const href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
-  note.innerHTML = `${EMAIL_ENDPOINT ? "We couldn't send the email automatically. " : ""}<a href="${href}">Open your mail app</a> to send yourself a copy of these results.`;
-}
-
 $("copyBtn").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(state.summary); toast("Summary copied"); }
   catch(e){ toast("Couldn't copy. Your browser blocked it."); }
 });
 $("restartBtn").addEventListener("click", () => {
-  $("userCount").value = ""; $("orgName").value = ""; $("email").value = "";
+  $("userCount").value = ""; $("orgName").value = "";
   state.level = null;
-  validateEmailUI(false); $("sendNote").style.display = "none";
   $("startBtn").disabled = true; renderTiers(null);
   $("levelHint").textContent = "Enter a user count to see your assessment level.";
   show("s-intro");
