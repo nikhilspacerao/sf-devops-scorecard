@@ -103,6 +103,10 @@
   .prio.hi{background:var(--bad);color:#fff;border-color:var(--bad)}
   .recLegend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:-6px 0 12px}
   .recLegend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+  .rec.low{border-left-color:var(--ok)}
+  .rec.low .num{background:var(--ok)}
+  .prio.low{background:rgba(147,161,43,.12);color:#626c18;border-color:rgba(147,161,43,.5)}
+  .recLegend{flex-wrap:wrap}
   .rec p{font-size:14px;line-height:1.5}
   .waIntro{font-size:13px;color:var(--muted);line-height:1.5;margin:-6px 0 14px}
   .waIntro a,.waDim a{color:var(--accent2);text-decoration:none}
@@ -173,7 +177,7 @@
     <div class="fieldErr" id="emailErr" role="alert"></div>
 
     <label class="f" for="userCount">Number of active Salesforce users</label>
-    <input type="number" id="userCount" min="1" inputmode="numeric" placeholder="e.g. 120">
+    <input type="number" id="userCount" min="1" step="1" inputmode="numeric" placeholder="e.g. 120">
     <div class="hint" id="levelHint">Enter a user count to see your assessment level.</div>
     <div class="tiers" id="tierCards"></div>
 
@@ -247,7 +251,7 @@
 
     <div class="section">
       <h3 id="recHead">Recommended next steps</h3>
-      <div class="recLegend" id="recLegend"><span><i style="background:var(--bad)"></i>High priority: not in place today</span><span><i style="background:var(--warn)"></i>Medium priority: partly in place</span></div>
+      <div class="recLegend" id="recLegend"><span><i style="background:var(--bad)"></i>High priority: not in place today</span><span><i style="background:var(--warn)"></i>Medium priority: partly in place</span><span id="lowKey"><i style="background:var(--ok)"></i>Next level: mostly in place</span></div>
       <div class="recs" id="rRecs"></div>
     </div>
 
@@ -540,7 +544,7 @@ const $ = id => document.getElementById(id);
 let state = { level:null, users:0, org:"", idx:0, answers:[] };
 
 function levelFor(n){
-  if(!n || n < 1) return null;
+  if(!Number.isInteger(n) || n < 1) return null;
   if(n <= 50) return "novice";
   if(n <= 500) return "intermediate";
   return "advanced";
@@ -566,15 +570,16 @@ function show(id){
 }
 
 // Email is optional. If provided it must look like a valid address.
-const EMAIL_RE = /^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
+const EMAIL_RE = /^[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
 // To send real emails, point this at an HTTPS endpoint that accepts
 // POST {to, subject, text} as JSON (see README: "Email delivery").
 // Leave empty to fall back to opening the visitor's mail app.
 const EMAIL_ENDPOINT = "";
+const userVal = () => Number($("userCount").value);
 const emailVal = () => $("email").value.trim();
 const emailOk = () => !emailVal() || EMAIL_RE.test(emailVal());
 function refreshStart(){
-  const n = parseInt($("userCount").value,10);
+  const n = userVal();
   $("startBtn").disabled = !(levelFor(n) && emailOk());
 }
 function validateEmailUI(showErr){
@@ -586,26 +591,29 @@ $("email").addEventListener("input", () => { validateEmailUI(false); refreshStar
 $("email").addEventListener("blur", () => validateEmailUI(true));
 
 $("userCount").addEventListener("input", e => {
-  const n = parseInt(e.target.value,10);
+  const n = userVal();
   const lv = levelFor(n);
   renderTiers(lv);
   refreshStart();
   $("levelHint").innerHTML = lv
     ? `${n.toLocaleString()} users puts you at the <b style="color:${LEVELS[lv].hex}">${LEVELS[lv].label}</b> level. ${LEVELS[lv].blurb}`
-    : "Enter a user count to see your assessment level.";
+    : e.target.value ? "Enter a whole number of 1 or more." : "Enter a user count to see your assessment level.";
 });
 
 $("startBtn").addEventListener("click", () => {
-  state.users = parseInt($("userCount").value,10);
-  state.level = levelFor(state.users);
+  state.users = userVal();
+  const level = levelFor(state.users);
+  const sameTier = level === state.level;
+  state.level = level;
   state.org = $("orgName").value.trim();
   state.email = emailVal();
   state.idx = 0;
-  state.answers = new Array(LEVELS[state.level].questions.length).fill(null);
+  if(!sameTier) state.answers = new Array(LEVELS[level].questions.length).fill(null);
   renderQ(); show("s-quiz");
 });
 
 function renderQ(){
+  const hadFocus = $("qOpts").contains(document.activeElement);
   const L = LEVELS[state.level], Q = L.questions[state.idx], total = L.questions.length;
   $("qLevel").innerHTML = badge(state.level);
   $("qCount").textContent = `Question ${state.idx+1} of ${total}`;
@@ -623,6 +631,7 @@ function renderQ(){
   }));
   $("nextBtn").disabled = state.answers[state.idx] === null;
   $("nextBtn").textContent = state.idx === total-1 ? "See my score" : "Next";
+  if(hadFocus) ($("qOpts").querySelector(".opt.sel") || $("qOpts").querySelector(".opt")).focus({preventScroll:true});
 }
 
 $("nextBtn").addEventListener("click", () => {
@@ -638,8 +647,15 @@ document.addEventListener("keydown", e => {
   if(!$("s-quiz").classList.contains("active")) return;
   const map = {a:0,b:1,c:2,d:3,"1":0,"2":1,"3":2,"4":3};
   const k = e.key.toLowerCase();
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
   if(k in map){ state.answers[state.idx] = map[k]; renderQ(); }
-  if(e.key === "Enter" && !$("nextBtn").disabled) $("nextBtn").click();
+  if(e.key === "Enter"){
+    // Focused buttons and links handle Enter themselves; Enter on the chosen answer moves on.
+    const el = e.target.closest("button,a");
+    if(el && !el.matches(".opt.sel")) return;
+    e.preventDefault();
+    if(!e.repeat && !$("nextBtn").disabled) $("nextBtn").click();
+  }
 });
 
 function compute(){
@@ -653,11 +669,13 @@ function compute(){
   const cats = Object.entries(catScores).map(([k,v]) => ({k, name:CATS[k].name, pct:Math.round(v.got/v.max*100)}));
   const overall = Math.round(cats.reduce((s,c)=>s+c.pct,0)/cats.length);
   const band = [...BANDS].reverse().find(b => overall >= b.min);
-  const recs = L.questions
+  const ranked = L.questions
     .map((q,i) => ({q, a:state.answers[i], links:LINKS[state.level][i] || [], wa:WAMAP[state.level][i] || []}))
-    .filter(x => x.a < 2)
-    .sort((x,y) => x.a - y.a)
-    .slice(0,5);
+    .filter(x => x.a < 3)
+    .sort((x,y) => x.a - y.a);
+  const fixes = ranked.filter(x => x.a < 2).slice(0,5);
+  // Below target, fill any free slots with "mostly in place" answers so the gap has next steps.
+  const recs = overall < L.target ? ranked.slice(0,5) : fixes;
   // Well-Architected: average the answers mapped to each dimension, then roll up to capabilities.
   const dimAcc = {};
   L.questions.forEach((q,i) => (WAMAP[state.level][i] || []).forEach(k => {
@@ -670,13 +688,13 @@ function compute(){
     const pct = dims.length ? Math.round(dims.reduce((s,d)=>s+d.pct*d.n,0)/dims.reduce((s,d)=>s+d.n,0)) : null;
     return {p, u, blurb, pct, dims};
   });
-  return {L, cats, overall, band, recs, wa};
+  return {L, cats, overall, band, recs, fixes, wa};
 }
 
 function colorFor(p){ return p>=85?"#4b9657":p>=70?"#93a12b":p>=50?"#d99412":p>=25?"#e0682a":"#d63f37"; }
 
 function renderResults(){
-  const {L, cats, overall, band, recs, wa} = compute();
+  const {L, cats, overall, band, recs, fixes, wa} = compute();
   $("rWA").innerHTML = wa.map(c => `
     <div class="waCap ${c.pct===null?'off':''}">
       <div class="waHead"><a href="${esc(c.u)}" target="_blank" rel="noopener">${c.p}</a><span style="color:${c.pct===null?'var(--muted)':colorFor(c.pct)}">${c.pct===null?'—':c.pct}</span></div>
@@ -698,7 +716,10 @@ function renderResults(){
   $("stTarget").textContent = L.target;
   $("stGap").textContent = gap ? `−${gap}` : "Met ✓";
   $("stGap").style.color = gap ? "var(--warn)" : "var(--good)";
-  $("stQuick").textContent = recs.length;
+  $("stQuick").textContent = fixes.length;
+  $("lowKey").style.display = recs.some(x => x.a === 2) ? "" : "none";
+  const cls = a => a===0 ? "hi" : a===1 ? "" : "low";
+  const label = a => a===0 ? "High priority" : a===1 ? "Medium priority" : "Next level";
 
   $("rBars").innerHTML = cats.map(c => `
     <div class="bar"><div class="row"><span>${CATS[c.k].icon}&nbsp; ${c.name}</span><span>${c.pct}</span></div>
@@ -714,8 +735,8 @@ function renderResults(){
   $("rRecs").innerHTML = perfect
     ? `<div class="rec perfect"><div><p>Your org is operating at the top of the scale for its tier. Keep iterating on your process, and review it periodically (for example each quarter, and after major releases or team changes) to make sure it keeps working as well as it does today.</p></div></div>`
     : recs.length ? recs.map((x,i) => `
-    <div class="rec ${x.a===0?'hi':''}"><span class="num">${i+1}</span><div><div class="meta"><span class="prio ${x.a===0?'hi':''}">${x.a===0?'High priority':'Medium priority'}</span><small>${CATS[x.q.c].name}</small></div><p>${x.q.r}</p>${x.wa.length ? `<div class="waTag">Well-Architected: ${x.wa.map(waLabel).join(" · ")}</div>` : ""}${x.links.length ? `<ul class="res">${x.links.map(l => `<li><span class="tag ${l.k}">${TAGS[l.k]}</span><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a></li>`).join("")}</ul>` : ""}</div></div>`).join("")
-    : `<div class="rec" style="border-left-color:var(--good)"><div><small>Nice work</small><p>No critical gaps. Look at the next tier's practices to keep improving.</p></div></div>`;
+    <div class="rec ${cls(x.a)}"><span class="num">${i+1}</span><div><div class="meta"><span class="prio ${cls(x.a)}">${label(x.a)}</span><small>${CATS[x.q.c].name}</small></div><p>${x.q.r}</p>${x.wa.length ? `<div class="waTag">Well-Architected: ${x.wa.map(waLabel).join(" · ")}</div>` : ""}${x.links.length ? `<ul class="res">${x.links.map(l => `<li><span class="tag ${l.k}">${TAGS[l.k]}</span><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a></li>`).join("")}</ul>` : ""}</div></div>`).join("")
+    : `<div class="rec" style="border-left-color:var(--good)"><div><small>Nice work</small><p>No critical gaps. ${state.level==="advanced" ? "Keep refining the areas that scored below 100." : "Look at the next tier's practices to keep improving."}</p></div></div>`;
 
   // animate
   const arc = $("gArc"), C = 590.6;
@@ -743,7 +764,7 @@ function renderResults(){
     ...wa.flatMap(c => [`• ${c.p}: ${c.pct===null ? "not assessed" : c.pct}`, ...c.dims.map(d => `    – ${d.dim}: ${d.pct}`)]),
     "",
     "Next steps:",
-    ...(perfect ? ["- Perfect score. Keep iterating and review periodically to keep things running optimally."] : recs.length ? recs.flatMap((x,i) => [`${i+1}. [${x.a===0?'HIGH':'MEDIUM'}] ${x.q.r}`, ...x.links.map(l => `    · ${l.t}: ${l.u}`)]) : ["- No critical gaps."])
+    ...(perfect ? ["- Perfect score. Keep iterating and review periodically to keep things running optimally."] : recs.length ? recs.flatMap((x,i) => [`${i+1}. [${label(x.a).toUpperCase()}] ${x.q.r}`, ...x.links.map(l => `    · ${l.t}: ${l.u}`)]) : ["- No critical gaps."])
   ].join("\n");
 }
 
@@ -755,7 +776,8 @@ async function sendResults(){
   const to = state.email;
   if(!to || !EMAIL_RE.test(to)) return;
   const subject = `Your Salesforce DevOps scorecard${state.org ? " — "+state.org : ""}`;
-  const text = `${state.summary}\n\nThis summary is directional and based on self-reported answers.`;
+  const short = state.summary.split("\n").filter(l => !l.startsWith("    ")).join("\n");
+  const text = `${EMAIL_ENDPOINT ? state.summary : short}\n\nThis summary is directional and based on self-reported answers.`;
   note.style.display = "";
   if(EMAIL_ENDPOINT){
     note.textContent = `Sending your results to ${to}…`;
@@ -776,6 +798,7 @@ $("copyBtn").addEventListener("click", async () => {
 });
 $("restartBtn").addEventListener("click", () => {
   $("userCount").value = ""; $("orgName").value = ""; $("email").value = "";
+  state.level = null;
   validateEmailUI(false); $("sendNote").style.display = "none";
   $("startBtn").disabled = true; renderTiers(null);
   $("levelHint").textContent = "Enter a user count to see your assessment level.";
